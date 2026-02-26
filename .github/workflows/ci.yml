@@ -1,0 +1,20 @@
+name: CI/CD
+on: [push]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: node-version: '20'
+      - run: npm ci
+      - run: npm run build
+      - uses: google-github-actions/auth@v2
+        with: credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ai-form-filler/ai-form-filler:latest
+      - run: gcloud run deploy ai-form-filler --image=us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ai-form-filler/ai-form-filler:latest --platform=managed --region=us-central1 --allow-unauthenticated
